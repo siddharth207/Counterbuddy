@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1b6b5a" />
+  <title>CounterBuddy — Dukaan Rate &amp; Stock Register</title>
+  <!-- Load Tailwind CSS for clean utility styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* Casual paper-register theme tokens: solid colors, no neon, no glassmorphism */
+    :root {
+      --bg-paper: #f6f4ef;
+      --surface: #ffffff;
+      --surface-soft: #efece4;
+      --border: #dcd7cb;
+      --text-main: #22252a;
+      --text-muted: #5c626d;
+      --teal: #1b6b5a;
+      --teal-dark: #145245;
+      --teal-soft: #e6f2ef;
+      --amber: #b45309;
+      --amber-soft: #fef3c7;
+      --red: #b91c1c;
+      --red-soft: #fee2e2;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-paper);
+      color: var(--text-main);
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Hide horizontal scrollbar on filter pill strip */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-24 antialiased">
+
+  <!-- Sticky Top Header -->
+  <header class="sticky top-0 z-30 bg-[#1b6b5a] text-white border-b-2 border-[#145245] px-4 py-3.5">
+    <div class="max-w-[680px] mx-auto flex items-center justify-between gap-3">
+      <div>
+        <h1 class="text-lg sm:text-xl font-extrabold tracking-tight leading-tight">📒 CounterBuddy</h1>
+        <p class="text-[11.5px] text-[#d1fae5] font-medium mt-0.5">Books • Pens • Stationery Live Register</p>
+      </div>
+      <button
+        type="button"
+        id="adminToggleBtn"
+        class="px-3 py-2 rounded-lg text-xs font-bold bg-white text-[#145245] border border-[#d1fae5] active:scale-95 transition-transform cursor-pointer"
+      >
+        🔒 Staff Mode
+      </button>
+    </div>
+  </header>
+
+  <!-- Inline Toast Notification Banner (Replaces alert()) -->
+  <div id="toastBanner" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-[420px] px-4 py-2.5 rounded-lg bg-[#22252a] text-white text-xs font-semibold text-center border border-[#dcd7cb]"></div>
+
+  <!-- Main Content Container -->
+  <main class="max-w-[680px] mx-auto px-3.5 pt-3.5">
+
+    <!-- TAB 1: RATE & STOCK LOOKUP -->
+    <section id="tabRates" aria-label="Rate and Stock Lookup">
+      <!-- Live Search Input -->
+      <div class="mb-2.5">
+        <label for="searchInput" class="sr-only">Search books, pens, stationery, or rack</label>
+        <input
+          type="text"
+          id="searchInput"
+          placeholder="🔍 Book, Class, Pen, ya Rack number search karein..."
+          class="w-full px-3.5 py-3 rounded-xl bg-white border-[1.5px] border-[#dcd7cb] text-sm text-[#22252a] placeholder-[#5c626d] focus:outline-none focus:border-[#1b6b5a]"
+        />
+      </div>
+
+      <!-- Category & Low Stock Filter Pills -->
+      <div class="flex gap-2 overflow-x-auto no-scrollbar pb-2 mb-3" role="group" aria-label="Category Filters">
+        <button type="button" data-filter="all" class="filter-pill px-3.5 py-2 rounded-full text-xs font-semibold border border-[#1b6b5a] bg-[#1b6b5a] text-white whitespace-nowrap cursor-pointer">
+          Sabhi Items
+        </button>
+        <button type="button" data-filter="Books" class="filter-pill px-3.5 py-2 rounded-full text-xs font-semibold border border-[#dcd7cb] bg-white text-[#22252a] whitespace-nowrap cursor-pointer">
+          📚 Books
+        </button>
+        <button type="button" data-filter="Pens" class="filter-pill px-3.5 py-2 rounded-full text-xs font-semibold border border-[#dcd7cb] bg-white text-[#22252a] whitespace-nowrap cursor-pointer">
+          🖊️ Pens
+        </button>
+        <button type="button" data-filter="Stationery" class="filter-pill px-3.5 py-2 rounded-full text-xs font-semibold border border-[#dcd7cb] bg-white text-[#22252a] whitespace-nowrap cursor-pointer">
+          📐 Stationery
+        </button>
+        <button type="button" data-filter="low" class="filter-pill px-3.5 py-2 rounded-full text-xs font-semibold border border-[#dcd7cb] bg-white text-[#22252a] whitespace-nowrap cursor-pointer">
+          ⚠️ Low Stock
+        </button>
+      </div>
+
+      <!-- Admin-Only Add New Item Button -->
+      <div id="adminAddBar" class="hidden mb-3">
+        <button
+          type="button"
+          id="openAddModalBtn"
+          class="w-full py-2.5 px-4 rounded-xl bg-[#1b6b5a] text-white text-sm font-bold border border-[#145245] active:bg-[#145245] cursor-pointer"
+        >
+          + Add New Item (Book / Pen / Stationery)
+        </button>
+      </div>
+
+      <!-- Item Cards Feed -->
+      <div id="itemsList" class="space-y-3"></div>
+    </section>
+
+    <!-- TAB 2: PINNED DUKAAN BOARD (WHATSAPP GROUP REPLACEMENT) -->
+    <section id="tabBoard" class="hidden" aria-label="Pinned Dukaan Board">
+      <div class="bg-white border border-[#dcd7cb] rounded-xl p-3.5 mb-3.5">
+        <h2 class="text-sm font-bold text-[#22252a] mb-2.5">📌 Naya Notice / Order Pin Karein</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
+          <div>
+            <label for="noteType" class="sr-only">Notice Category</label>
+            <select id="noteType" class="w-full px-3 py-2.5 rounded-lg bg-white border border-[#dcd7cb] text-xs font-semibold text-[#22252a] focus:outline-none focus:border-[#1b6b5a]">
+              <option value="rate">🏷️ Rate / Discount Update</option>
+              <option value="order">📦 Customer Order / Advance</option>
+              <option value="refill">🛒 Urgent Maal Mangwana Hai</option>
+            </select>
+          </div>
+          <div>
+            <label for="noteAuthor" class="sr-only">Staff Author</label>
+            <select id="noteAuthor" class="w-full px-3 py-2.5 rounded-lg bg-white border border-[#dcd7cb] text-xs font-semibold text-[#22252a] focus:outline-none focus:border-[#1b6b5a]">
+              <option value="Books Bhaiya">Books Bhaiya</option>
+              <option value="Pen Bhaiya">Pen Bhaiya</option>
+              <option value="Stationery Bhaiya">Stationery Bhaiya</option>
+              <option value="Counter Staff">Counter Staff</option>
+            </select>
+          </div>
+        </div>
+        <label for="noteText" class="sr-only">Notice Message</label>
+        <textarea
+          id="noteText"
+          rows="2"
+          placeholder="Jaise: Shivlal Class 10 guides par 15% discount dena hai..."
+          class="w-full px-3 py-2 rounded-lg bg-white border border-[#dcd7cb] text-sm text-[#22252a] placeholder-[#5c626d] mb-2.5 focus:outline-none focus:border-[#1b6b5a]"
+        ></textarea>
+        <button
+          type="button"
+          id="pinNoteBtn"
+          class="w-full py-2.5 px-4 rounded-lg bg-[#1b6b5a] text-white text-sm font-bold border border-[#145245] active:bg-[#145245] cursor-pointer"
+        >
+          📌 Board Par Pin Karein
+        </button>
+      </div>
+
+      <!-- Pinned Cards List -->
+      <div id="boardList" class="space-y-2.5"></div>
+    </section>
+
+    <!-- TAB 3: SHORTAGE / ORDER LIST -->
+    <section id="tabShortage" class="hidden" aria-label="Shortage Order List">
+      <div class="bg-[#fef3c7] border border-[#f59e0b] rounded-xl p-3.5 mb-3.5">
+        <h2 class="text-sm font-bold text-[#b45309] mb-1">⚠️ Kam Stock Wale Items (Auto Order List)</h2>
+        <p class="text-xs text-[#78350f] mb-3 leading-relaxed">
+          Jin items ka stock minimum alert limit se kam ya barabar hai wo yahan dikhte hain. Ek click mein distributor ke liye WhatsApp order list bhej dein.
+        </p>
+        <button
+          type="button"
+          id="shareShortageBtn"
+          class="w-full py-2.5 px-4 rounded-lg bg-[#166534] text-white text-sm font-bold border border-[#14532d] active:bg-[#14532d] cursor-pointer"
+        >
+          📲 WhatsApp Par Shortage List Bhejein
+        </button>
+      </div>
+
+      <!-- Shortage Items Feed -->
+      <div id="shortageList" class="space-y-2.5"></div>
+    </section>
+
+  </main>
+
+  <!-- Fixed Bottom Navigation Bar (3 Tabs) -->
+  <nav class="fixed bottom-0 left-0 right-0 z-30 bg-white border-t-2 border-[#dcd7cb]" aria-label="Bottom Navigation">
+    <div class="max-w-[680px] mx-auto grid grid-cols-3">
+      <button type="button" data-nav="Rates" class="nav-tab-btn py-2.5 px-2 flex flex-col items-center justify-center gap-0.5 text-[#1b6b5a] font-bold text-xs cursor-pointer">
+        <span class="text-lg leading-none">🔍</span>
+        <span>Rate &amp; Stock</span>
+      </button>
+      <button type="button" data-nav="Board" class="nav-tab-btn py-2.5 px-2 flex flex-col items-center justify-center gap-0.5 text-[#5c626d] font-semibold text-xs cursor-pointer">
+        <span class="text-lg leading-none">📌</span>
+        <span id="boardNavLabel">Dukaan Board</span>
+      </button>
+      <button type="button" data-nav="Shortage" class="nav-tab-btn py-2.5 px-2 flex flex-col items-center justify-center gap-0.5 text-[#5c626d] font-semibold text-xs cursor-pointer">
+        <span class="text-lg leading-none">⚠️</span>
+        <span id="shortageNavLabel">Shortage</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Admin PIN Verification Modal -->
+  <div id="pinModal" role="dialog" aria-modal="true" aria-labelledby="pinModalTitle" class="hidden fixed inset-0 z-50 bg-[#22252a]/70 flex items-center justify-center p-4">
+    <div class="bg-white border border-[#dcd7cb] rounded-xl w-full max-w-[380px] p-4">
+      <h2 id="pinModalTitle" class="text-base font-bold text-[#22252a] mb-1">🔐 Admin PIN Daalein</h2>
+      <p class="text-xs text-[#5c626d] mb-3">
+        Discount rate edit karne ya naya item add karne ke liye 4-digit PIN daalein. (Demo PIN: <strong class="text-[#22252a]">1234</strong>)
+      </p>
+      <label for="pinInput" class="sr-only">4-digit Admin PIN</label>
+      <input
+        type="password"
+        id="pinInput"
+        maxlength="4"
+        inputmode="numeric"
+        placeholder="••••"
+        class="w-full px-3.5 py-2.5 rounded-lg bg-[#f6f4ef] border border-[#dcd7cb] text-center text-lg font-bold tracking-widest text-[#22252a] mb-3 focus:outline-none focus:border-[#1b6b5a]"
+      />
+      <div class="flex justify-end gap-2">
+        <button type="button" id="cancelPinBtn" class="px-3.5 py-2 rounded-lg border border-[#dcd7cb] bg-white text-xs font-bold text-[#22252a] cursor-pointer">
+          Cancel
+        </button>
+        <button type="button" id="verifyPinBtn" class="px-4 py-2 rounded-lg bg-[#1b6b5a] text-white text-xs font-bold border border-[#145245] cursor-pointer">
+          Unlock Admin
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add / Edit Item Modal (Admin Mode) -->
+  <div id="itemModal" role="dialog" aria-modal="true" aria-labelledby="itemModalTitle" class="hidden fixed inset-0 z-50 bg-[#22252a]/70 flex items-center justify-center p-4">
+    <div class="bg-white border border-[#dcd7cb] rounded-xl w-full max-w-[430px] p-4 max-h-[90vh] overflow-y-auto">
+      <h2 id="itemModalTitle" class="text-base font-bold text-[#22252a] mb-3">Naya Item Jodein</h2>
+      <input type="hidden" id="editItemId" />
+
+      <div class="grid grid-cols-2 gap-2.5 mb-2.5">
+        <div>
+          <label for="itemCat" class="block text-[11px] font-bold text-[#5c626d] mb-1">Category</label>
+          <select id="itemCat" class="w-full px-3 py-2 rounded-lg bg-white border border-[#dcd7cb] text-xs font-semibold text-[#22252a]">
+            <option value="Books">📚 Books</option>
+            <option value="Pens">🖊️ Pens</option>
+            <option value="Stationery">📐 Stationery</option>
+          </select>
+        </div>
+        <div>
+          <label for="itemRack" class="block text-[11px] font-bold text-[#5c626d] mb-1">Rack / Counter</label>
+          <input type="text" id="itemRack" placeholder="e.g. Rack A-3" class="w-full px-3 py-2 rounded-lg bg-white border border-[#dcd7cb] text-xs text-[#22252a]" />
+        </div>
+      </div>
+
+      <div class="mb-2.5">
+        <label for="itemName" class="block text-[11px] font-bold text-[#5c626d] mb-1">Item / Book Name</label>
+        <input type="text" id="itemName" placeholder="e.g. RD Sharma Class 10" class="w-full px-3 py-2 rounded-lg bg-white border border-[#dcd7cb] text-xs text-[#22252a]" />
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5 mb-2.5">
+        <div>
+          <label for="itemMrp" class="block text-[11px] font-bold text-[#5c626d] mb-1">MRP (₹)</label>
+          <input type="number" id="itemMrp" min="1" placeholder="160" class="w-full px-3 py-2 rounded-lg bg-white border border-[#dcd7cb] text-xs text-[#22252a]" />
+        </div>
+        <div>
+          <label for="itemDisc" class="block text-[11px] font-bold text-[#5c626d] mb-1">Fixed Discount (%)</label>
+          <input type="number" id="itemDisc" min="0" max="90" placeholder="10" class="w-full px-3 py-2 rounded-lg bg-white border border-[#dcd7cb] text-xs text-[#22252a]" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5 mb-3.5">
+        <div>
+          <label for="itemStock" class="block text-[11px] font-bold text-[#5c626d] mb-1">Current Stock (pcs)</label>
+          <input type="number" id="itemStock" min="0" placeholder="10" class="w-full px-3 py-2 rounded-lg bg-white border border-[#dcd7cb] text-xs text-[#22252a]" />
+        </div>
+        <div>
+          <label for="itemMin" class="block text-[11px] font-bold text-[#5c626d] mb-1">Min Alert Limit</label>
+          <input type="number" id="itemMin" min="1" placeholder="5" class="w-full px-3 py-2 rounded-lg bg-white border border-[#dcd7cb] text-xs text-[#22252a]" />
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2">
+        <button type="button" id="cancelItemBtn" class="px-3.5 py-2 rounded-lg border border-[#dcd7cb] bg-white text-xs font-bold text-[#22252a] cursor-pointer">
+          Cancel
+        </button>
+        <button type="button" id="saveItemBtn" class="px-4 py-2 rounded-lg bg-[#1b6b5a] text-white text-xs font-bold border border-[#145245] cursor-pointer">
+          Save Item
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    "use strict";
+
+    /**
+     * CounterBuddy — Mobile-First Shop Register Application
+     * Handles Books, Pens, and Stationery counters with localStorage persistence.
+     */
+    const ADMIN_PIN = "1234";
+    const STORAGE_KEY = "counterbuddy_register_v2";
+
+    const INITIAL_DATA = {
+      items: [
+        { id: 1, cat: "Books", name: "NCERT Mathematics Class 10", rack: "Rack A-1", mrp: 160, disc: 5, stock: 18, min: 6 },
+        { id: 2, cat: "Books", name: "Shivlal Physics Guide Class 12 MP Board", rack: "Rack A-4", mrp: 380, disc: 15, stock: 4, min: 5 },
+        { id: 3, cat: "Books", name: "RD Sharma Maths Class 10", rack: "Rack A-2", mrp: 595, disc: 18, stock: 9, min: 4 },
+        { id: 4, cat: "Pens", name: "Hauser XO Ball Pen Box of 10", rack: "Counter P-1", mrp: 100, disc: 10, stock: 22, min: 8 },
+        { id: 5, cat: "Pens", name: "Pilot V5 Liquid Ink Pen Blue", rack: "Counter P-2", mrp: 70, disc: 10, stock: 3, min: 6 },
+        { id: 6, cat: "Stationery", name: "Classmate Spiral Register 300 Pages", rack: "Rack S-3", mrp: 145, disc: 12, stock: 14, min: 5 },
+        { id: 7, cat: "Stationery", name: "JK Copier A4 Paper Rim 500 Sheets", rack: "Rack S-1", mrp: 320, disc: 8, stock: 2, min: 5 }
+      ],
+      notes: [
+        {
+          id: 101,
+          type: "rate",
+          author: "Books Bhaiya",
+          text: "Shivlal ki nayi guides par 15% fix discount dena hai, isse kam ya zyada nahi.",
+          time: "Aaj, 10:15 AM",
+          done: false
+        },
+        {
+          id: 102,
+          type: "order",
+          author: "Counter Staff",
+          text: "Sharma ji ke bete ke liye shaam 6 baje Class 10 NCERT full set nikaal kar rakhna hai (₹500 advance jama).",
+          time: "Aaj, 12:30 PM",
+          done: false
+        },
+        {
+          id: 103,
+          type: "refill",
+          author: "Pen Bhaiya",
+          text: "Pilot V5 Blue aur JK Copier A4 paper rim khatam hone wale hain, distributor ko order dena hai.",
+          time: "Kal",
+          done: false
+        }
+      ]
+    };
+
+    let state = loadState();
+    let currentFilter = "all";
+    let isAdmin = false;
+    let toastTimer = null;
+
+    /** Safely loads state from localStorage with fallback to INITIAL_DATA */
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(INITIAL_DATA);
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.items) && Array.isArray(parsed.notes)) {
+          return parsed;
+        }
+      } catch (err) {
+        console.error("Storage read error:", err);
+      }
+      return structuredClone(INITIAL_DATA);
+    }
+
+    /** Persists state to localStorage and updates nav badge counts */
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        console.error("Storage save error:", err);
+      }
+      updateNavBadges();
+    }
+
+    /** Escapes untrusted text before injecting into HTML templates */
+    function escapeHTML(val) {
+      return String(val ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    /** Shows a lightweight non-blocking toast message */
+    function showToast(msg) {
+      const el = document.getElementById("toastBanner");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add("hidden"), 2400);
+    }
+
+    /** Calculates final customer price after fixed percentage discount */
+    function getFinalPrice(mrp, disc) {
+      return Math.round(mrp - (mrp * disc) / 100);
+    }
+
+    /** Updates pending board note & low-stock counts in bottom nav */
+    function updateNavBadges() {
+      const pendingBoard = state.notes.filter(n => !n.done).length;
+      const lowStock = state.items.filter(i => i.stock <= i.min).length;
+
+      document.getElementById("boardNavLabel").textContent =
+        pendingBoard > 0 ? `Dukaan Board (${pendingBoard})` : "Dukaan Board";
+      document.getElementById("shortageNavLabel").textContent =
+        lowStock > 0 ? `Shortage (${lowStock})` : "Shortage";
+    }
+
+    /** Renders Tab 1: Rate & Stock Item Cards */
+    function renderItems() {
+      const query = document.getElementById("searchInput").value.trim().toLowerCase();
+      const listEl = document.getElementById("itemsList");
+
+      const filtered = state.items.filter(item => {
+        const matchesFilter =
+          currentFilter === "all" ||
+          (currentFilter === "low" && item.stock <= item.min) ||
+          item.cat === currentFilter;
+
+        const matchesSearch =
+          !query ||
+          item.name.toLowerCase().includes(query) ||
+          item.cat.toLowerCase().includes(query) ||
+          item.rack.toLowerCase().includes(query);
+
+        return matchesFilter && matchesSearch;
+      });
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="bg-white border border-[#dcd7cb] rounded-xl p-6 text-center text-sm text-[#5c626d]">
+            Koi item nahi mila. Dusra naam ya rack number search karein.
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(item => {
+        const customerRate = getFinalPrice(item.mrp, item.disc);
+        const isLow = item.stock <= item.min;
+
+        return `
+          <article class="bg-white border border-[#dcd7cb] ${isLow ? "border-l-4 border-l-[#b91c1c]" : ""} rounded-xl p-3.5">
+            <div class="flex items-start justify-between gap-2 mb-2.5">
+              <div>
+                <h3 class="text-[15px] font-bold text-[#22252a] leading-snug">${escapeHTML(item.name)}</h3>
+                <p class="text-xs text-[#5c626d] font-medium mt-0.5">${escapeHTML(item.cat)} Counter</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-md bg-[#efece4] border border-[#dcd7cb] text-[11.5px] font-bold text-[#22252a] whitespace-nowrap">
+                📍 ${escapeHTML(item.rack)}
+              </span>
+            </div>
+
+            <!-- 3-Column Price & Discount Strip -->
+            <div class="grid grid-cols-3 bg-[#f6f4ef] border border-[#dcd7cb] rounded-lg py-2 px-2.5 mb-3 text-center">
+              <div>
+                <span class="block text-[11px] text-[#5c626d] font-medium">MRP (₹)</span>
+                <strong class="text-sm font-bold text-[#22252a]">₹${item.mrp}</strong>
+              </div>
+              <div class="border-x border-[#dcd7cb]">
+                <span class="block text-[11px] text-[#5c626d] font-medium">Fix Discount</span>
+                <strong class="text-sm font-bold text-[#b45309]">${item.disc}% OFF</strong>
+              </div>
+              <div>
+                <span class="block text-[11px] text-[#5c626d] font-medium">Customer Rate</span>
+                <strong class="text-[15px] font-extrabold text-[#145245]">₹${customerRate}</strong>
+              </div>
+            </div>
+
+            <!-- Bottom Stock & Quick Action Bar -->
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="px-2.5 py-1.5 rounded-md text-xs font-bold ${isLow ? "bg-[#fee2e2] text-[#b91c1c]" : "bg-[#e6f2ef] text-[#145245]"}">
+                ${isLow ? "⚠️ Low:" : "📦 Stock:"} ${item.stock} pcs
+              </span>
+
+              <div class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  data-action="sold"
+                  data-id="${item.id}"
+                  class="px-2.5 py-1.5 rounded-lg bg-[#fef3c7] border border-[#f59e0b] text-[#b45309] text-xs font-bold active:scale-95 cursor-pointer"
+                >
+                  -1 Bik gaya
+                </button>
+                <button
+                  type="button"
+                  data-action="restock"
+                  data-id="${item.id}"
+                  class="px-2.5 py-1.5 rounded-lg bg-[#e6f2ef] border border-[#1b6b5a] text-[#145245] text-xs font-bold active:scale-95 cursor-pointer"
+                >
+                  +1 Aaya
+                </button>
+                <button
+                  type="button"
+                  data-action="share"
+                  data-id="${item.id}"
+                  class="px-2.5 py-1.5 rounded-lg bg-[#dcfce7] border border-[#86efac] text-[#166534] text-xs font-bold active:scale-95 cursor-pointer"
+                >
+                  📲 Rate
+                </button>
+                ${isAdmin ? `
+                  <button
+                    type="button"
+                    data-action="edit"
+                    data-id="${item.id}"
+                    aria-label="Edit ${escapeHTML(item.name)}"
+                    class="px-2.5 py-1.5 rounded-lg bg-white border border-[#dcd7cb] text-xs font-bold text-[#22252a] active:scale-95 cursor-pointer"
+                  >
+                    ✏️
+                  </button>
+                ` : ""}
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    /** Renders Tab 2: Pinned Dukaan Board */
+    function renderBoard() {
+      const sorted = [...state.notes].sort((a, b) => Number(a.done) - Number(b.done));
+      const badgeStyles = {
+        rate: { label: "🏷️ Rate / Discount Update", cls: "bg-[#fef3c7] text-[#b45309]" },
+        order: { label: "📦 Customer Order / Advance", cls: "bg-[#dbeafe] text-[#1e40af]" },
+        refill: { label: "🛒 Urgent Maal Mangwana Hai", cls: "bg-[#fee2e2] text-[#b91c1c]" }
+      };
+
+      const boardEl = document.getElementById("boardList");
+      if (sorted.length === 0) {
+        boardEl.innerHTML = `<div class="bg-white border border-[#dcd7cb] rounded-xl p-5 text-center text-sm text-[#5c626d]">Abhi koi notice pin nahi hai.</div>`;
+        return;
+      }
+
+      boardEl.innerHTML = sorted.map(note => {
+        const meta = badgeStyles[note.type] || { label: "📌 Notice", cls: "bg-[#efece4] text-[#22252a]" };
+        return `
+          <article class="bg-white border border-[#dcd7cb] rounded-xl p-3.5 ${note.done ? "opacity-65 bg-[#efece4]" : ""}">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <span class="px-2.5 py-0.5 rounded text-[11px] font-bold ${meta.cls}">${meta.label}</span>
+              <span class="text-[11px] text-[#5c626d] font-medium">${escapeHTML(note.time)}</span>
+            </div>
+            <p class="text-sm text-[#22252a] mb-2.5 ${note.done ? "line-through text-[#5c626d]" : ""}">${escapeHTML(note.text)}</p>
+            <div class="flex items-center justify-between gap-2 text-xs text-[#5c626d]">
+              <span>By: <strong class="text-[#22252a]">${escapeHTML(note.author)}</strong></span>
+              <button
+                type="button"
+                data-note-toggle="${note.id}"
+                class="px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
+                  note.done
+                    ? "bg-white border-[#dcd7cb] text-[#22252a]"
+                    : "bg-[#e6f2ef] border-[#1b6b5a] text-[#145245]"
+                }"
+              >
+                ${note.done ? "↩ Wapas Pin Karein" : "✓ Ho gaya (Done)"}
+              </button>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    /** Renders Tab 3: Low-Stock Shortage List */
+    function renderShortage() {
+      const lowItems = state.items.filter(i => i.stock <= i.min);
+      const listEl = document.getElementById("shortageList");
+
+      if (lowItems.length === 0) {
+        listEl.innerHTML = `
+          <div class="bg-white border border-[#dcd7cb] rounded-xl p-6 text-center text-sm font-bold text-[#145245]">
+            ✅ Sabhi items ka stock poora hai! Koi shortage nahi hai.
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = lowItems.map(item => `
+        <article class="bg-white border border-[#dcd7cb] border-l-4 border-l-[#b91c1c] rounded-xl p-3.5">
+          <div class="flex items-start justify-between gap-2 mb-2.5">
+            <div>
+              <h3 class="text-sm font-bold text-[#22252a]">${escapeHTML(item.name)}</h3>
+              <p class="text-xs text-[#5c626d] mt-0.5">${escapeHTML(item.cat)} • ${escapeHTML(item.rack)}</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-md bg-[#fee2e2] text-[#b91c1c] text-xs font-bold whitespace-nowrap">
+              Sirf ${item.stock} bacha (Min ${item.min})
+            </span>
+          </div>
+          <button
+            type="button"
+            data-restock10="${item.id}"
+            class="px-3 py-1.5 rounded-lg bg-[#e6f2ef] border border-[#1b6b5a] text-[#145245] text-xs font-bold active:scale-95 cursor-pointer"
+          >
+            +10 Naya Stock Aaya
+          </button>
+        </article>
+      `).join("");
+    }
+
+    /** Adjusts item stock count by delta */
+    function adjustStock(id, delta) {
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      item.stock = Math.max(0, item.stock + delta);
+      saveState();
+      renderItems();
+      renderShortage();
+      showToast(`${item.name}: Stock ab ${item.stock} pcs`);
+    }
+
+    /** Opens WhatsApp share link with item price & availability */
+    function shareItemRate(id) {
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      const rate = getFinalPrice(item.mrp, item.disc);
+      const msg = `*${item.name}*\nMRP: ₹${item.mrp}\nDiscount: ${item.disc}%\n*Customer Rate: ₹${rate}*\nStock: ${item.stock > 0 ? `Available (${item.stock} pcs)` : "Out of Stock"}`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+    }
+
+    /** Formats all low-stock items and opens WhatsApp share */
+    function shareShortageList() {
+      const lowItems = state.items.filter(i => i.stock <= i.min);
+      if (lowItems.length === 0) {
+        showToast("Abhi koi item shortage mein nahi hai.");
+        return;
+      }
+      const lines = lowItems
+        .map((item, idx) => `${idx + 1}. ${item.name} (${item.cat}) — Bacha: ${item.stock} pcs`)
+        .join("\n");
+      const msg = `*Dukaan Shortage / Distributor Order List:*\n\n${lines}`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+    }
+
+    /** Pins a new notice onto the Dukaan Board */
+    function handlePinNote() {
+      const type = document.getElementById("noteType").value;
+      const author = document.getElementById("noteAuthor").value;
+      const textEl = document.getElementById("noteText");
+      const text = textEl.value.trim();
+
+      if (!text) {
+        showToast("Pehle notice ya order likhein.");
+        return;
+      }
+
+      const timeStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      state.notes.unshift({
+        id: Date.now(),
+        type,
+        author,
+        text,
+        time: `Aaj, ${timeStr}`,
+        done: false
+      });
+
+      textEl.value = "";
+      saveState();
+      renderBoard();
+      showToast("Notice board par pin ho gaya!");
+    }
+
+    /** Switches active bottom tab */
+    function switchTab(tabName) {
+      ["Rates", "Board", "Shortage"].forEach(name => {
+        document.getElementById(`tab${name}`).classList.toggle("hidden", name !== tabName);
+      });
+
+      document.querySelectorAll(".nav-tab-btn").forEach(btn => {
+        const active = btn.dataset.nav === tabName;
+        btn.classList.toggle("text-[#1b6b5a]", active);
+        btn.classList.toggle("font-bold", active);
+        btn.classList.toggle("text-[#5c626d]", !active);
+        btn.classList.toggle("font-semibold", !active);
+      });
+    }
+
+    /** Toggles Staff Mode / Admin PIN Modal */
+    function toggleAdminMode() {
+      if (isAdmin) {
+        isAdmin = false;
+        syncAdminUI();
+        renderItems();
+        showToast("Staff Mode active (Rates locked)");
+      } else {
+        document.getElementById("pinInput").value = "";
+        document.getElementById("pinModal").classList.remove("hidden");
+        document.getElementById("pinInput").focus();
+      }
+    }
+
+    /** Verifies 4-digit Admin PIN */
+    function verifyAdminPin() {
+      const entered = document.getElementById("pinInput").value.trim();
+      if (entered === ADMIN_PIN) {
+        isAdmin = true;
+        document.getElementById("pinModal").classList.add("hidden");
+        syncAdminUI();
+        renderItems();
+        showToast("🔓 Admin Unlocked! Ab item add/edit kar sakte hain.");
+      } else {
+        showToast("Galat PIN! Demo PIN: 1234");
+      }
+    }
+
+    /** Updates top bar button and Add Item bar visibility */
+    function syncAdminUI() {
+      const btn = document.getElementById("adminToggleBtn");
+      const addBar = document.getElementById("adminAddBar");
+
+      if (isAdmin) {
+        btn.textContent = "🔓 Admin Unlocked";
+        btn.className = "px-3 py-2 rounded-lg text-xs font-bold bg-[#fef3c7] text-[#b45309] border border-[#f59e0b] active:scale-95 transition-transform cursor-pointer";
+        addBar.classList.remove("hidden");
+      } else {
+        btn.textContent = "🔒 Staff Mode";
+        btn.className = "px-3 py-2 rounded-lg text-xs font-bold bg-white text-[#145245] border border-[#d1fae5] active:scale-95 transition-transform cursor-pointer";
+        addBar.classList.add("hidden");
+      }
+    }
+
+    /** Opens Add or Edit Item modal */
+    function openItemModal(editId = null) {
+      document.getElementById("editItemId").value = editId ? String(editId) : "";
+      if (editId) {
+        const item = state.items.find(i => i.id === editId);
+        if (!item) return;
+        document.getElementById("itemModalTitle").textContent = "✏️ Item Rate / Stock Edit Karein";
+        document.getElementById("itemCat").value = item.cat;
+        document.getElementById("itemRack").value = item.rack;
+        document.getElementById("itemName").value = item.name;
+        document.getElementById("itemMrp").value = item.mrp;
+        document.getElementById("itemDisc").value = item.disc;
+        document.getElementById("itemStock").value = item.stock;
+        document.getElementById("itemMin").value = item.min;
+      } else {
+        document.getElementById("itemModalTitle").textContent = "+ Naya Item Jodein";
+        document.getElementById("itemCat").value = "Books";
+        document.getElementById("itemRack").value = "Rack A-3";
+        document.getElementById("itemName").value = "";
+        document.getElementById("itemMrp").value = "";
+        document.getElementById("itemDisc").value = "10";
+        document.getElementById("itemStock").value = "10";
+        document.getElementById("itemMin").value = "5";
+      }
+      document.getElementById("itemModal").classList.remove("hidden");
+    }
+
+    /** Saves new or updated item into state */
+    function saveItemForm() {
+      const editId = document.getElementById("editItemId").value;
+      const cat = document.getElementById("itemCat").value;
+      const rack = document.getElementById("itemRack").value.trim() || "Main Counter";
+      const name = document.getElementById("itemName").value.trim();
+      const mrp = Number(document.getElementById("itemMrp").value);
+      const disc = Math.min(90, Math.max(0, Number(document.getElementById("itemDisc").value) || 0));
+      const stock = Math.max(0, Number(document.getElementById("itemStock").value) || 0);
+      const min = Math.max(1, Number(document.getElementById("itemMin").value) || 5);
+
+      if (!name || mrp <= 0) {
+        showToast("Item ka naam aur sahi MRP (₹) daalein.");
+        return;
+      }
+
+      if (editId) {
+        const idx = state.items.findIndex(i => i.id === Number(editId));
+        if (idx !== -1) {
+          state.items[idx] = { id: Number(editId), cat, rack, name, mrp, disc, stock, min };
+        }
+        showToast("Item update ho gaya!");
+      } else {
+        state.items.unshift({ id: Date.now(), cat, rack, name, mrp, disc, stock, min });
+        showToast("Naya item register mein jud gaya!");
+      }
+
+      document.getElementById("itemModal").classList.add("hidden");
+      saveState();
+      renderItems();
+      renderShortage();
+    }
+
+    /** Wires all event listeners cleanly after DOM load */
+    function initApp() {
+      document.getElementById("searchInput").addEventListener("input", renderItems);
+      document.getElementById("adminToggleBtn").addEventListener("click", toggleAdminMode);
+      document.getElementById("cancelPinBtn").addEventListener("click", () => {
+        document.getElementById("pinModal").classList.add("hidden");
+      });
+      document.getElementById("verifyPinBtn").addEventListener("click", verifyAdminPin);
+      document.getElementById("pinInput").addEventListener("keydown", e => {
+        if (e.key === "Enter") verifyAdminPin();
+      });
+
+      document.getElementById("openAddModalBtn").addEventListener("click", () => openItemModal(null));
+      document.getElementById("cancelItemBtn").addEventListener("click", () => {
+        document.getElementById("itemModal").classList.add("hidden");
+      });
+      document.getElementById("saveItemBtn").addEventListener("click", saveItemForm);
+
+      document.getElementById("pinNoteBtn").addEventListener("click", handlePinNote);
+      document.getElementById("shareShortageBtn").addEventListener("click", shareShortageList);
+
+      // Category filter pills
+      document.querySelectorAll(".filter-pill").forEach(pill => {
+        pill.addEventListener("click", () => {
+          currentFilter = pill.dataset.filter;
+          document.querySelectorAll(".filter-pill").forEach(p => {
+            const active = p === pill;
+            p.classList.toggle("bg-[#1b6b5a]", active);
+            p.classList.toggle("text-white", active);
+            p.classList.toggle("border-[#1b6b5a]", active);
+            p.classList.toggle("bg-white", !active);
+            p.classList.toggle("text-[#22252a]", !active);
+            p.classList.toggle("border-[#dcd7cb]", !active);
+          });
+          renderItems();
+        });
+      });
+
+      // Bottom navigation tabs
+      document.querySelectorAll(".nav-tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => switchTab(btn.dataset.nav));
+      });
+
+      // Event delegation for Item Cards
+      document.getElementById("itemsList").addEventListener("click", e => {
+        const btn = e.target.closest("button[data-action]");
+        if (!btn) return;
+        const id = Number(btn.dataset.id);
+        const action = btn.dataset.action;
+        if (action === "sold") adjustStock(id, -1);
+        else if (action === "restock") adjustStock(id, 1);
+        else if (action === "share") shareItemRate(id);
+        else if (action === "edit") openItemModal(id);
+      });
+
+      // Event delegation for Board Note Done toggles
+      document.getElementById("boardList").addEventListener("click", e => {
+        const btn = e.target.closest("button[data-note-toggle]");
+        if (!btn) return;
+        const id = Number(btn.dataset.noteToggle);
+        const note = state.notes.find(n => n.id === id);
+        if (!note) return;
+        note.done = !note.done;
+        saveState();
+        renderBoard();
+      });
+
+      // Event delegation for Shortage +10 restock buttons
+      document.getElementById("shortageList").addEventListener("click", e => {
+        const btn = e.target.closest("button[data-restock10]");
+        if (!btn) return;
+        adjustStock(Number(btn.dataset.restock10), 10);
+      });
+
+      updateNavBadges();
+      renderItems();
+      renderBoard();
+      renderShortage();
+    }
+
+    window.addEventListener("DOMContentLoaded", initApp);
+  </script>
+</body>
+</html>
